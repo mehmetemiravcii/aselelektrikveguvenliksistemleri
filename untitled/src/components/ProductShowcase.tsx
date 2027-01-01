@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Camera,
   Cpu,
@@ -14,10 +14,12 @@ import {
   CATEGORY_OPTIONS,
   Product,
   ProductCategory,
-  PRODUCTS,
+  resolveProductImage,
 } from '../data/products';
 
 interface ProductShowcaseProps {
+  products: Product[];
+  whatsappNumber: string;
   activeFilter: 'all' | ProductCategory;
   onFilterChange: (filter: 'all' | ProductCategory) => void;
   searchQuery: string;
@@ -38,15 +40,23 @@ function getCategoryIcon(category: ProductCategory) {
   }
 }
 
-const FeaturedProductCard: React.FC<{ product: Product }> = ({ product }) => {
+const FeaturedProductCard: React.FC<{ product: Product; whatsappNumber: string }> = ({
+  product,
+  whatsappNumber,
+}) => {
+  const resolvedSrc = resolveProductImage(product.image);
   const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [resolvedSrc]);
 
   return (
     <article className="featured-card">
       <div className="featured-media">
-        {product.image && !imgError ? (
+        {resolvedSrc && !imgError ? (
           <img
-            src={product.image}
+            src={resolvedSrc}
             alt={product.title}
             loading="lazy"
             referrerPolicy="no-referrer"
@@ -65,20 +75,38 @@ const FeaturedProductCard: React.FC<{ product: Product }> = ({ product }) => {
           <span className="catalog-category-text">{product.subcategory}</span>
           <span aria-hidden="true" className="catalog-dot">·</span>
           <span className="catalog-spec-text">{product.specs}</span>
+          {product.stockStatus === 'low_stock' && (
+            <>
+              <span aria-hidden="true" className="catalog-dot">·</span>
+              <span className="catalog-stock-low">Az Stok</span>
+            </>
+          )}
+          {product.stockStatus === 'out_of_stock' && (
+            <>
+              <span aria-hidden="true" className="catalog-dot">·</span>
+              <span className="catalog-stock-out">Tükendi</span>
+            </>
+          )}
         </div>
 
         <h3 className="featured-title">{product.title}</h3>
         <p className="featured-desc">{product.description}</p>
 
+        {product.priceLabel && (
+          <div className="catalog-price-text">{product.priceLabel}</div>
+        )}
+
         <div className="featured-actions">
           <a
-            href={buildProductWhatsAppUrl(product.title)}
+            href={buildProductWhatsAppUrl(product.title, whatsappNumber)}
             target="_blank"
             rel="noreferrer"
             className="wa-action-btn"
           >
             <MessageCircle size={16} aria-hidden="true" />
-            <span>WhatsApp&apos;tan Fiyat Sor</span>
+            <span>
+              {product.priceLabel ? 'WhatsApp\u2019tan Sipariş / Bilgi' : 'WhatsApp\u2019tan Fiyat Sor'}
+            </span>
           </a>
           {product.externalPhotoUrl && (
             <a
@@ -97,23 +125,32 @@ const FeaturedProductCard: React.FC<{ product: Product }> = ({ product }) => {
   );
 };
 
-const CompactShelfItem: React.FC<{ product: Product }> = ({ product }) => {
+const CompactShelfItem: React.FC<{ product: Product; whatsappNumber: string }> = ({
+  product,
+  whatsappNumber,
+}) => {
+  const resolvedSrc = resolveProductImage(product.image);
   const [thumbError, setThumbError] = useState(false);
-  const showRealThumb = Boolean(product.image && !thumbError);
+
+  useEffect(() => {
+    setThumbError(false);
+  }, [resolvedSrc]);
+
+  const showRealThumb = Boolean(resolvedSrc && !thumbError);
 
   return (
     <article className="shelf-item">
       <div className="shelf-main">
         {showRealThumb && (
           <a
-            href={product.externalPhotoUrl || product.image}
+            href={product.externalPhotoUrl || resolvedSrc}
             target="_blank"
             rel="noreferrer"
             className="shelf-thumb"
             title={`${product.title} fotoğrafı`}
           >
             <img
-              src={product.image}
+              src={resolvedSrc}
               alt={product.title}
               loading="lazy"
               referrerPolicy="no-referrer"
@@ -127,6 +164,18 @@ const CompactShelfItem: React.FC<{ product: Product }> = ({ product }) => {
             <span className="catalog-category-text">{product.subcategory}</span>
             <span aria-hidden="true" className="catalog-dot">·</span>
             <span className="catalog-spec-text">{product.specs}</span>
+            {product.stockStatus === 'low_stock' && (
+              <>
+                <span aria-hidden="true" className="catalog-dot">·</span>
+                <span className="catalog-stock-low">Az Stok</span>
+              </>
+            )}
+            {product.stockStatus === 'out_of_stock' && (
+              <>
+                <span aria-hidden="true" className="catalog-dot">·</span>
+                <span className="catalog-stock-out">Tükendi</span>
+              </>
+            )}
           </div>
           <h4 className="shelf-title">{product.title}</h4>
           <p className="shelf-desc">{product.description}</p>
@@ -134,8 +183,11 @@ const CompactShelfItem: React.FC<{ product: Product }> = ({ product }) => {
       </div>
 
       <div className="shelf-cta">
+        {product.priceLabel && (
+          <span className="catalog-price-text">{product.priceLabel}</span>
+        )}
         <a
-          href={buildProductWhatsAppUrl(product.title)}
+          href={buildProductWhatsAppUrl(product.title, whatsappNumber)}
           target="_blank"
           rel="noreferrer"
           className="wa-shelf-btn"
@@ -149,6 +201,8 @@ const CompactShelfItem: React.FC<{ product: Product }> = ({ product }) => {
 };
 
 export default function ProductShowcase({
+  products,
+  whatsappNumber,
   activeFilter,
   onFilterChange,
   searchQuery,
@@ -156,6 +210,11 @@ export default function ProductShowcase({
   fullHeight = false,
 }: ProductShowcaseProps) {
   const normalizedQuery = searchQuery.trim().toLocaleLowerCase('tr-TR');
+
+  const visibleProducts = useMemo(
+    () => products.filter((product) => !product.hidden),
+    [products]
+  );
 
   const matchesSearch = (product: Product) => {
     if (!normalizedQuery) return true;
@@ -166,7 +225,7 @@ export default function ProductShowcase({
   };
 
   const categoryCounts = useMemo(() => {
-    const searchMatched = PRODUCTS.filter(matchesSearch);
+    const searchMatched = visibleProducts.filter(matchesSearch);
     const counts: Record<'all' | ProductCategory, number> = {
       all: searchMatched.length,
       elektrik: 0,
@@ -180,14 +239,14 @@ export default function ProductShowcase({
     }
 
     return counts;
-  }, [normalizedQuery]);
+  }, [visibleProducts, normalizedQuery]);
 
   const filteredProducts = useMemo(() => {
-    return PRODUCTS.filter((product) => {
+    return visibleProducts.filter((product) => {
       const categoryOk = activeFilter === 'all' || product.category === activeFilter;
       return categoryOk && matchesSearch(product);
     });
-  }, [activeFilter, normalizedQuery]);
+  }, [visibleProducts, activeFilter, normalizedQuery]);
 
   const featuredProducts = useMemo(() => {
     return filteredProducts.filter((product) => {
@@ -281,8 +340,8 @@ export default function ProductShowcase({
               &ldquo;{searchQuery}&rdquo; için eşleşen ürün bulunamadı.
             </p>
             <p className="catalog-empty-sub">
-              Farklı bir marka veya kategori deneyebilir ya da tüm 50 stok ürününü yeniden
-              görüntüleyebilirsiniz.
+              Farklı bir marka veya kategori deneyebilir ya da tüm {visibleProducts.length} stok
+              ürününü yeniden görüntüleyebilirsiniz.
             </p>
             <button type="button" onClick={handleReset} className="filter-btn active">
               Filtreleri Temizle
@@ -301,7 +360,11 @@ export default function ProductShowcase({
 
                 <div className="featured-grid">
                   {featuredProducts.map((product) => (
-                    <FeaturedProductCard key={product.id} product={product} />
+                    <FeaturedProductCard
+                      key={product.id}
+                      product={product}
+                      whatsappNumber={whatsappNumber}
+                    />
                   ))}
                 </div>
               </div>
@@ -318,7 +381,11 @@ export default function ProductShowcase({
 
                 <div className="shelf-grid">
                   {shelfProducts.map((product) => (
-                    <CompactShelfItem key={product.id} product={product} />
+                    <CompactShelfItem
+                      key={product.id}
+                      product={product}
+                      whatsappNumber={whatsappNumber}
+                    />
                   ))}
                 </div>
               </div>
