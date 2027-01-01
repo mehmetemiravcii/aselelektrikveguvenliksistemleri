@@ -1,0 +1,6 @@
+{
+  "name": "ASEL Elektrik ve Güvenlik Sistemleri",
+  "description": "Reyhanlı / Hatay güvenlik kamerası, alarm, elektrik-mekanik tesisat ve ağ ekipmanları ürün kataloğu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
